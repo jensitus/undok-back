@@ -39,15 +39,25 @@ public interface ClientRepo extends JpaRepository<Client, UUID> {
             """, nativeQuery = true)
     long countClientsWithFirstCounselingInRange(LocalDateTime from, LocalDateTime to);
 
-    @Query("SELECT COALESCE(cl.language, 'unbekannt') as key, COUNT(co) as count " +
-            "FROM Client cl JOIN cl.counselings co " +
-            "WHERE cl.interpreterNecessary != true " +
-            "AND co.counselingDate >= :fromDate " +
-            "AND co.counselingDate < :toDate " +
-            "GROUP BY cl.language")
+    /**
+     * Counselings in range for clients who need an interpreter, grouped by the
+     * counseling language of the counseling's case (CASE-scoped join_category).
+     */
+    @Query(value = "SELECT COALESCE(ca.name, 'unbekannt') as key, COUNT(*) as count " +
+            "FROM counselings co " +
+            "JOIN clients cl ON cl.id = co.client_id " +
+            "LEFT JOIN join_category jc ON jc.entity_id = co.case_id " +
+            "AND jc.entity_type = 'CASE' " +
+            "AND jc.category_type = 'COUNSELING_LANGUAGE' " +
+            "LEFT JOIN categories ca ON ca.id = jc.category_id " +
+            "WHERE cl.interpretation_necessary = true " +
+            "AND co.counseling_date >= :fromDate " +
+            "AND co.counseling_date < :toDate " +
+            "GROUP BY COALESCE(ca.name, 'unbekannt')",
+            nativeQuery = true)
     List<KeyCountProjection> countByLanguageInDateRange(
-            LocalDateTime fromDate,
-            LocalDateTime toDate
+            @Param("fromDate") LocalDateTime fromDate,
+            @Param("toDate") LocalDateTime toDate
     );
 
     @Query("SELECT COALESCE(cl.nationality, 'keine Angabe') as key, COUNT(DISTINCT cl.id) as count " +
