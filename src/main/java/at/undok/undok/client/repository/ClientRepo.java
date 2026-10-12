@@ -79,11 +79,20 @@ public interface ClientRepo extends JpaRepository<Client, UUID> {
     List<KeyCountProjection> countByGenderInDateRange(@Param("fromDate") LocalDateTime fromDate,
                                                       @Param("toDate") LocalDateTime toDate);
 
-    @Query("select COALESCE(cl.sector, 'unbekannt') as key, count(distinct cl.id) as count " +
-            "from Client cl JOIN cl.counselings co" +
-            "  where co.counselingDate >= :fromDate" +
-            "  and co.counselingDate < :toDate" +
-            " group by cl.sector")
+    /**
+     * Clients with a counseling in range, grouped by the sector of the counseling's case
+     * (CASE-scoped join_category). Multi-select: a client counts once per sector.
+     */
+    @Query(value = "SELECT COALESCE(ca.name, 'unbekannt') as key, COUNT(DISTINCT co.client_id) as count " +
+            "FROM counselings co " +
+            "LEFT JOIN join_category jc ON jc.entity_id = co.case_id " +
+            "AND jc.entity_type = 'CASE' " +
+            "AND jc.category_type = 'SECTOR' " +
+            "LEFT JOIN categories ca ON ca.id = jc.category_id " +
+            "WHERE co.counseling_date >= :fromDate " +
+            "AND co.counseling_date < :toDate " +
+            "GROUP BY COALESCE(ca.name, 'unbekannt')",
+            nativeQuery = true)
     List<KeyCountProjection> countBySectorInDateRange(@Param("fromDate") LocalDateTime fromDate,
                                                       @Param("toDate") LocalDateTime toDate);
 
