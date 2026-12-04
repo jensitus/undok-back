@@ -194,7 +194,7 @@ public class SearchService {
             if (seenIds.add(client.getId())) merged.add(client);
         }
         for (String token : categoryTokens(searchTerm)) {
-            for (Client client : clientRepository.findClientsByCategoryNames(token, SEARCHABLE_CATEGORY_TYPES)) {
+            for (Client client : tokenMatches(token, null, null)) {
                 if (seenIds.add(client.getId())) merged.add(client);
             }
         }
@@ -223,8 +223,7 @@ public class SearchService {
         Set<UUID> uniqueIds = new LinkedHashSet<>();
         clientRepository.fullTextSearch(searchTerm).forEach(c -> uniqueIds.add(c.getId()));
         for (String token : categoryTokens(searchTerm)) {
-            clientRepository.findClientsByCategoryNames(token, SEARCHABLE_CATEGORY_TYPES)
-                            .forEach(c -> uniqueIds.add(c.getId()));
+            tokenMatches(token, null, null).forEach(c -> uniqueIds.add(c.getId()));
         }
         return uniqueIds.size();
     }
@@ -240,10 +239,7 @@ public class SearchService {
         Set<UUID> uniqueIds = new LinkedHashSet<>();
         fulltextResults.forEach(c -> uniqueIds.add(c.getId()));
         for (String token : categoryTokens(searchTerm)) {
-            List<Client> categoryResults = (startDate == null && endDate == null)
-                    ? clientRepository.findClientsByCategoryNames(token, SEARCHABLE_CATEGORY_TYPES)
-                    : clientRepository.findClientsByCategoryNamesWithDateRange(token, SEARCHABLE_CATEGORY_TYPES, startDate, endDate);
-            categoryResults.forEach(c -> uniqueIds.add(c.getId()));
+            tokenMatches(token, startDate, endDate).forEach(c -> uniqueIds.add(c.getId()));
         }
         return uniqueIds.size();
     }
@@ -263,10 +259,7 @@ public class SearchService {
             if (seenIds.add(client.getId())) merged.add(client);
         }
         for (String token : categoryTokens(searchTerm)) {
-            List<Client> categoryResults = (startDate == null && endDate == null)
-                    ? clientRepository.findClientsByCategoryNames(token, SEARCHABLE_CATEGORY_TYPES)
-                    : clientRepository.findClientsByCategoryNamesWithDateRange(token, SEARCHABLE_CATEGORY_TYPES, startDate, endDate);
-            for (Client client : categoryResults) {
+            for (Client client : tokenMatches(token, startDate, endDate)) {
                 if (seenIds.add(client.getId())) merged.add(client);
             }
         }
@@ -286,6 +279,22 @@ public class SearchService {
         int toIndex = Math.min(offset + limit, allMerged.size());
 
         return allMerged.subList(fromIndex, toIndex);
+    }
+
+    /**
+     * Clients matching a single search token outside the full-text index: by category name
+     * (see SEARCHABLE_CATEGORY_TYPES) or by email / telephone number.
+     * Without dates (both null) no date filter is applied.
+     */
+    private List<Client> tokenMatches(String token, LocalDateTime startDate, LocalDateTime endDate) {
+        boolean noDates = startDate == null && endDate == null;
+        List<Client> result = new ArrayList<>(noDates
+                ? clientRepository.findClientsByCategoryNames(token, SEARCHABLE_CATEGORY_TYPES)
+                : clientRepository.findClientsByCategoryNamesWithDateRange(token, SEARCHABLE_CATEGORY_TYPES, startDate, endDate));
+        result.addAll(noDates
+                ? clientRepository.findClientsByContactData(token)
+                : clientRepository.findClientsByContactDataWithDateRange(token, startDate, endDate));
+        return result;
     }
 
     /**
