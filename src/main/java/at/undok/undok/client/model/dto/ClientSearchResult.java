@@ -16,6 +16,8 @@ public class ClientSearchResult {
     private String lastName;
     private String firstName;
     private String comment;
+    private String email;
+    private String telephone;
     private String type = "client";
     private List<MatchedCategoryResult> matchedCategories = new ArrayList<>();
 
@@ -28,6 +30,8 @@ public class ClientSearchResult {
         this.lastName = client.getLastName();
         this.firstName = client.getFirstName();
         this.comment = client.getComment();
+        this.email = client.getEmail();
+        this.telephone = client.getTelephone();
     }
 
     public ClientSearchResult(Client client, List<MatchedCategoryResult> matchedCategories) {

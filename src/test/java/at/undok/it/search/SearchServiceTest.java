@@ -243,4 +243,67 @@ public class SearchServiceTest extends IntegrationTestBase {
         assertThat(response.getClients()).hasSize(1);
         assertThat(response.getClients().get(0).getMatchedCategories()).hasSize(2);
     }
+
+    // ── Contact data (email / telephone) ─────────────────────────────────────
+
+    private Client savedClientWithContact(String keyword, String email, String telephone) {
+        Client c = new Client();
+        c.setKeyword(keyword);
+        c.setEmail(email);
+        c.setTelephone(telephone);
+        c.setCreatedAt(LocalDateTime.of(2024, 1, 1, 0, 0));
+        return clientRepo.save(c);
+    }
+
+    @Test
+    void email_partialCaseInsensitiveMatch_shouldFindClient() {
+        savedClientWithContact("mail_client", "Max.Muster@gmx.at", null);
+        savedClientWithContact("other_client", "someone@example.org", null);
+
+        UnifiedSearchResponse response = searchService.searchAll("muster@GMX", 0, 10);
+
+        assertThat(response.getClients()).hasSize(1);
+        assertThat(response.getClients().get(0).getKeyword()).isEqualTo("mail_client");
+        assertThat(response.getClients().get(0).getEmail()).isEqualTo("Max.Muster@gmx.at");
+        assertThat(response.getPagination().getTotalClients()).isEqualTo(1);
+    }
+
+    @Test
+    void telephone_differentFormatting_shouldFindClient() {
+        savedClientWithContact("phone_client", null, "+43 664 / 123-45 67");
+
+        UnifiedSearchResponse response = searchService.searchAll("6641234567", 0, 10);
+
+        assertThat(response.getClients()).hasSize(1);
+        assertThat(response.getClients().get(0).getTelephone()).isEqualTo("+43 664 / 123-45 67");
+    }
+
+    @Test
+    void telephone_fewerThanFourDigits_shouldNotMatch() {
+        savedClientWithContact("phone_client", null, "0664 1234567");
+
+        UnifiedSearchResponse response = searchService.searchAll("664", 0, 10);
+
+        assertThat(response.getClients()).isEmpty();
+    }
+
+    @Test
+    void contactData_clientCreatedOutsideDateRange_shouldNotBeFound() {
+        savedClientWithContact("mail_client", "max@gmx.at", null);
+
+        LocalDateTime start = LocalDateTime.of(2025, 1, 1, 0, 0);
+        UnifiedSearchResponse response = searchService.searchAll("max@gmx.at", start, WIDE_END, 0, 10);
+
+        assertThat(response.getClients()).isEmpty();
+    }
+
+    @Test
+    void contactData_clientAlsoMatchingFullText_shouldAppearOnce() {
+        savedClientWithContact("muster", "muster@gmx.at", null);
+
+        UnifiedSearchResponse response = searchService.searchAll("muster", 0, 10);
+
+        assertThat(response.getClients()).hasSize(1);
+        assertThat(response.getPagination().getTotalClients()).isEqualTo(1);
+    }
 }
