@@ -285,14 +285,17 @@ public interface ClientRepo extends JpaRepository<Client, UUID> {
     /**
      * Find clients whose email contains the term (case-insensitive), or whose telephone number
      * contains the term's digits. Phone numbers are compared digits-only on both sides, so
-     * "0664 123-45" matches "0664/12345". A term needs at least 4 digits to match phone numbers,
-     * so short numbers in a search do not hit every client.
+     * "0664 123-45" matches "0664/12345". A term is only compared with phone numbers if it looks
+     * like one (only digits, spaces and + / ( ) . -) and has at least 4 digits, so neither short
+     * numbers nor digits inside an email address or a name (e.g. "maria1993@gmail.com") hit
+     * unrelated clients.
      */
     @Query(value = """
         SELECT c.*
         FROM clients c
         WHERE lower(c.email) LIKE '%' || lower(:searchTerm) || '%'
-           OR (length(regexp_replace(:searchTerm, '[^0-9]', '', 'g')) >= 4
+           OR (:searchTerm ~ '^[0-9 +/().-]+$'
+               AND length(regexp_replace(:searchTerm, '[^0-9]', '', 'g')) >= 4
                AND regexp_replace(c.telephone, '[^0-9]', '', 'g')
                    LIKE '%' || regexp_replace(:searchTerm, '[^0-9]', '', 'g') || '%')
         """, nativeQuery = true)
@@ -305,7 +308,8 @@ public interface ClientRepo extends JpaRepository<Client, UUID> {
         SELECT c.*
         FROM clients c
         WHERE (lower(c.email) LIKE '%' || lower(:searchTerm) || '%'
-           OR (length(regexp_replace(:searchTerm, '[^0-9]', '', 'g')) >= 4
+           OR (:searchTerm ~ '^[0-9 +/().-]+$'
+               AND length(regexp_replace(:searchTerm, '[^0-9]', '', 'g')) >= 4
                AND regexp_replace(c.telephone, '[^0-9]', '', 'g')
                    LIKE '%' || regexp_replace(:searchTerm, '[^0-9]', '', 'g') || '%'))
           AND c.created_at >= :startDate
